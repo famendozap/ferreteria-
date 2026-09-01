@@ -1,0 +1,123 @@
+services:
+
+  mysql:
+    image: mysql:8.0
+    container_name: ferreteria-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ferreteria123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pferreteria123"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ferreteria-net
+
+  eureka-server:
+    build: ./eureka-server
+    container_name: ferreteria-eureka-server
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    networks:
+      - ferreteria-net
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: ferreteria-api-gateway
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    ports:
+      - "8080:8080"
+    depends_on:
+      - eureka-server
+    networks:
+      - ferreteria-net
+
+  autenticacion:
+    build: ./autenticacion
+    container_name: ferreteria-autenticacion
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    networks:
+      - ferreteria-net
+
+  inventario:
+    build: ./inventario
+    container_name: ferreteria-inventario
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    networks:
+      - ferreteria-net
+
+  despacho:
+    build: ./despacho
+    container_name: ferreteria-despacho
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    networks:
+      - ferreteria-net
+
+  pedidos:
+    build: ./pedidos
+    container_name: ferreteria-pedidos
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      inventario:
+        condition: service_started
+      despacho:
+        condition: service_started
+    networks:
+      - ferreteria-net
+
+  cuenta-corriente:
+    build: ./cuenta-corriente
+    container_name: ferreteria-cuenta-corriente
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    networks:
+      - ferreteria-net
+
+networks:
+  ferreteria-net:
+    driver: bridge
+
+volumes:
+  mysql_data:

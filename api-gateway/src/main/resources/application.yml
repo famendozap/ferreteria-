@@ -1,0 +1,61 @@
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      # Filtros por defecto: se aplican a TODAS las rutas.
+      # 1) Header que marca que la peticion paso por el Gateway.
+      # 2) Reintento automatico (solo GET) si el microservicio responde 503/504.
+      default-filters:
+        - AddRequestHeader=X-Gateway-Origin,api-gateway
+        - name: Retry
+          args:
+            retries: 2
+            statuses: SERVICE_UNAVAILABLE,GATEWAY_TIMEOUT
+            methods: GET
+      routes:
+
+        - id: ruta-autenticacion
+          uri: lb://AUTENTICACION
+          predicates:
+            - Path=/usuarios/**,/auth/**,/roles/**
+
+        - id: ruta-inventario
+          uri: lb://INVENTARIO
+          predicates:
+            - Path=/productos/**
+
+        - id: ruta-despacho
+          uri: lb://DESPACHO
+          predicates:
+            - Path=/despacho/**
+
+        - id: ruta-pedidos
+          uri: lb://PEDIDOS
+          predicates:
+            - Path=/pedidos/**
+          # Este microservicio es el nucleo del negocio (cotizacion/pedido),
+          # se marca para poder priorizarlo o monitorearlo aparte.
+          filters:
+            - AddRequestHeader=X-Critical-Service,true
+
+        - id: ruta-cuenta-corriente
+          uri: lb://CUENTA-CORRIENTE
+          predicates:
+            - Path=/cuenta-corriente/**
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
